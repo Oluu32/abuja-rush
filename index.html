@@ -3,11 +3,79 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>abuja-rush</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0f9b55" />
+    <title>Abuja Rush · Wuse 2</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="stage"></div>
+
+      <div id="hud" aria-hidden="false">
+        <div class="panel brand">
+          <h1>ABUJA<br /><span>RUSH</span></h1>
+          <p class="tag">WUSE 2 · CENTRAL AREA</p>
+          <p class="keys">↑↓←→ DRIVE · C FLY · R RESET</p>
+        </div>
+
+        <div class="panel timer">
+          <div class="stat">
+            <span>LAP</span>
+            <strong id="lap-time">00:00.000</strong>
+          </div>
+          <div class="stat">
+            <span>BEST</span>
+            <strong id="best-time">--:--.---</strong>
+          </div>
+          <div class="stat">
+            <span>LAPS</span>
+            <strong id="lap-count">0</strong>
+          </div>
+          <div class="timer-actions">
+            <button id="mode-toggle" type="button">FLY CAM</button>
+            <button id="reset-btn" type="button">RESET</button>
+          </div>
+        </div>
+
+        <div class="panel speedo">
+          <strong id="speed">0</strong>
+          <span>KM/H</span>
+          <em id="mode-label">DRIVE</em>
+        </div>
+
+        <div id="touch-controls">
+          <div class="pad steer-pad" aria-label="Steering">
+            <button type="button" data-act="left" aria-label="Steer left">
+              ◀
+            </button>
+            <button type="button" data-act="right" aria-label="Steer right">
+              ▶
+            </button>
+          </div>
+          <div class="pad pedal-pad" aria-label="Pedals">
+            <button type="button" data-act="brake" class="brake">BRK</button>
+            <button type="button" data-act="gas" class="gas">GAS</button>
+          </div>
+        </div>
+
+        <div id="toast" role="status"></div>
+
+        <p class="credit">MAP © OPENSTREETMAP CONTRIBUTORS · ODbL</p>
+      </div>
+
+      <div id="loading">
+        <div class="loading-card">
+          <p class="pill">NOW LOADING</p>
+          <h2>BUILDING<br />ABUJA…</h2>
+          <div class="loader-bar"><i></i></div>
+          <p id="loading-note">PULLING WUSE 2 FROM THE MAP</p>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
