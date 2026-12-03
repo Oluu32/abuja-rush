@@ -5,14 +5,18 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { Car } from './car.js'
+import { Car, PAINTS } from './car.js'
 import { createWorld, loadWorldData } from './world.js'
+import { createComicPipeline } from './comic.js'
 import { LapTimer } from './lap.js'
 import { formatTime } from './format.js'
 
 const BEST_KEY = 'abuja-rush-best-lap'
 
-export async function createGame(dataUrl) {
+export async function createGame(
+  dataUrl,
+  { mode = 'day', paint: initialPaint = 'cyan' } = {},
+) {
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches
 
   const stage = document.querySelector('#stage')
@@ -31,6 +35,8 @@ export async function createGame(dataUrl) {
   const lapHintText = document.querySelector('#lap-hint-text')
   const startBest = document.querySelector('#start-best')
   const toastEl = document.querySelector('#toast')
+  const boostFill = document.querySelector('#boost-fill')
+  const boostBar = document.querySelector('#boost-bar')
 
   const renderer = new WebGLRenderer({
     antialias: !coarsePointer,
@@ -52,12 +58,15 @@ export async function createGame(dataUrl) {
   )
   camera.rotation.order = 'YXZ'
 
+  const comic = createComicPipeline(renderer, scene, camera)
+
   const data = await loadWorldData(dataUrl)
   const world = createWorld(scene, data)
+  world.setMode(mode)
   const spawn = world.spawn
   const gate = world.gate
 
-  const car = new Car()
+  const car = new Car(initialPaint)
   scene.add(car.group)
   car.reset(spawn.x, spawn.z, spawn.heading)
 
@@ -82,7 +91,13 @@ export async function createGame(dataUrl) {
   /* ---------- input ---------- */
 
   const keys = new Set()
-  const touch = { gas: false, brake: false, left: false, right: false }
+  const touch = {
+    gas: false,
+    brake: false,
+    left: false,
+    right: false,
+    boost: false,
+  }
 
   function inputs() {
     const forward =
@@ -92,7 +107,12 @@ export async function createGame(dataUrl) {
     const left = keys.has('ArrowLeft') || keys.has('KeyA') || touch.left ? 1 : 0
     const right =
       keys.has('ArrowRight') || keys.has('KeyD') || touch.right ? 1 : 0
-    return { throttle: forward - backward, steer: right - left }
+    const boost =
+      keys.has('ShiftLeft') ||
+      keys.has('ShiftRight') ||
+      keys.has('Space') ||
+      touch.boost
+    return { throttle: forward - backward, steer: right - left, boost }
   }
 
   function clearInput() {
@@ -101,6 +121,7 @@ export async function createGame(dataUrl) {
     touch.brake = false
     touch.left = false
     touch.right = false
+    touch.boost = false
     document
       .querySelectorAll('.pad button.pressed')
       .forEach((button) => button.classList.remove('pressed'))
@@ -121,6 +142,8 @@ export async function createGame(dataUrl) {
     if (
       code.startsWith('Arrow') ||
       code === 'Space' ||
+      code === 'ShiftLeft' ||
+      code === 'ShiftRight' ||
       code === 'KeyW' ||
       code === 'KeyA' ||
       code === 'KeyS' ||
@@ -129,7 +152,7 @@ export async function createGame(dataUrl) {
       event.preventDefault()
     }
     if (code === 'KeyC') {
-      setMode(mode === 'drive' ? 'fly' : 'drive')
+      setCameraMode(cameraMode === 'drive' ? 'fly' : 'drive')
       return
     }
     keys.add(code)
@@ -159,7 +182,7 @@ export async function createGame(dataUrl) {
 
   /* ---------- camera modes ---------- */
 
-  let mode = 'drive'
+  let cameraMode = 'drive'
   let flyYaw = 0
   let flyPitch = -0.25
   const flyPosition = new Vector3()
@@ -171,12 +194,12 @@ export async function createGame(dataUrl) {
     camera.lookAt(car.x + fx * 6, 2.1, car.z + fz * 6)
   }
 
-  function setMode(next) {
-    if (next === mode) return
-    mode = next
-    document.body.dataset.mode = mode
+  function setCameraMode(next) {
+    if (next === cameraMode) return
+    cameraMode = next
+    document.body.dataset.mode = cameraMode
 
-    if (mode === 'fly') {
+    if (cameraMode === 'fly') {
       flyPosition.copy(camera.position)
       const direction = new Vector3()
       camera.getWorldDirection(direction)
@@ -192,13 +215,13 @@ export async function createGame(dataUrl) {
   }
 
   modeToggle.addEventListener('click', () =>
-    setMode(mode === 'drive' ? 'fly' : 'drive'),
+    setCameraMode(cameraMode === 'drive' ? 'fly' : 'drive'),
   )
 
   /* drag-to-look while flying */
   let drag = null
   renderer.domElement.addEventListener('pointerdown', (event) => {
-    if (paused || mode !== 'fly') return
+    if (paused || cameraMode !== 'fly') return
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
     if (renderer.domElement.setPointerCapture) {
       renderer.domElement.setPointerCapture(event.pointerId)
@@ -260,7 +283,7 @@ export async function createGame(dataUrl) {
   function restart() {
     car.reset(spawn.x, spawn.z, spawn.heading)
     lap.restart()
-    setMode('drive')
+    setCameraMode('drive')
     snapDriveCamera()
     clearTimeout(toastTimer)
     toastEl.classList.remove('show')
@@ -284,6 +307,8 @@ export async function createGame(dataUrl) {
   /* ---------- lap ---------- */
 
   function onLap(result) {
+    car.addBoost(0.4)
+    flash = 0.55
     best = result.best
     bestTimeEl.textContent = formatTime(best)
     if (startBest) startBest.textContent = formatTime(best)
@@ -309,15 +334,27 @@ export async function createGame(dataUrl) {
   function updateDriveCamera(dt) {
     const fx = Math.sin(car.heading)
     const fz = Math.cos(car.heading)
-    const distance = 10.5 + Math.min(car.kmh, 110) * 0.03
+    const boosting = car.boosting ? 1 : 0
+    const distance =
+      10.5 + Math.min(car.kmh, 130) * 0.03 + boosting * 1.8
     desiredPosition.set(
       car.x - fx * distance,
-      5.4 + Math.min(car.kmh, 110) * 0.012,
+      5.4 + Math.min(car.kmh, 130) * 0.012 + boosting * 0.5,
       car.z - fz * distance,
     )
     camera.position.lerp(desiredPosition, 1 - Math.exp(-dt * 6))
     lookTarget.set(car.x + fx * 6.5, 1.9, car.z + fz * 6.5)
     camera.lookAt(lookTarget)
+
+    const targetFov = 68 + boosting * 11
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7)
+    camera.updateProjectionMatrix()
+
+    if (boosting) {
+      const shake = 0.06 + Math.random() * 0.08
+      camera.position.x += (Math.random() - 0.5) * shake
+      camera.position.y += (Math.random() - 0.5) * shake
+    }
   }
 
   function updateFlyCamera(dt, input) {
@@ -344,6 +381,7 @@ export async function createGame(dataUrl) {
 
   let lastHudUpdate = 0
   let lastFrame = performance.now()
+  let flash = 0
 
   function updateHud(now) {
     if (now - lastHudUpdate < 70) return
@@ -354,11 +392,19 @@ export async function createGame(dataUrl) {
     lapCountEl.textContent = String(lap.count)
     bestTimeEl.textContent = best ? formatTime(best) : '--:--.---'
 
-    const showHint = lap.armed && mode === 'drive' && !paused
+    const showHint = lap.armed && cameraMode === 'drive' && !paused
     lapHint.classList.toggle('show', showHint)
     if (showHint) {
       lapHintText.textContent = `RETURN TO GATE · ${Math.round(lap.distance)} M`
     }
+
+    const boostPct = `${Math.round(car.boost * 100)}%`
+    if (boostFill) boostFill.style.width = boostPct
+    if (boostBar) {
+      boostBar.classList.toggle('hot', car.boosting)
+      boostBar.setAttribute('aria-valuenow', String(Math.round(car.boost * 100)))
+    }
+    document.body.classList.toggle('boosting', car.boosting)
   }
 
   function frame(now) {
@@ -367,24 +413,33 @@ export async function createGame(dataUrl) {
 
     if (!paused) {
       const input = inputs()
-      if (mode === 'drive') {
+      if (cameraMode === 'drive') {
         car.update(dt, input, world.collider)
         updateDriveCamera(dt)
         const result = lap.update(dt, car.x, car.z)
         if (result) onLap(result)
       } else {
-        car.update(dt, { throttle: 0, steer: 0 }, world.collider)
+        car.update(
+          dt,
+          { throttle: 0, steer: 0, boost: false },
+          world.collider,
+        )
         updateFlyCamera(dt, input)
       }
     }
 
     if (world.marker) {
       world.marker.rotation.y += dt * 1.4
-      world.marker.position.y = 22 + Math.sin(now / 650) * 1.1
+      world.marker.position.y = 24 + Math.sin(now / 650) * 1.1
     }
 
+    flash = Math.max(0, flash - dt * 2.2)
     updateHud(now)
-    renderer.render(scene, camera)
+    comic.render(now / 1000, {
+      boost: car.boosting ? Math.min(1, 0.5 + car.kmh / 200) : 0,
+      night: world.getMode() === 'night' ? 1 : 0,
+      flash,
+    })
     requestAnimationFrame(frame)
   }
 
@@ -395,6 +450,7 @@ export async function createGame(dataUrl) {
       Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2),
     )
     renderer.setSize(window.innerWidth, window.innerHeight)
+    comic.setSize(window.innerWidth, window.innerHeight)
   })
 
   snapDriveCamera()
@@ -407,5 +463,13 @@ export async function createGame(dataUrl) {
     resume,
     restart,
     isPaused: () => paused,
+    setMode(next) {
+      world.setMode(next)
+      document.body.dataset.race = next
+    },
+    setPaint(id) {
+      car.setPaint(id)
+    },
+    getMode: () => world.getMode(),
   }
 }
