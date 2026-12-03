@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "data": "node scripts/fetch-osm.mjs"
+    "data": "node scripts/fetch-osm.mjs",
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
     "vite": "^8.4.0"

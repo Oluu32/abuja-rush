@@ -1,0 +1,411 @@
+import {
+  MathUtils,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { Car } from './car.js'
+import { createWorld, loadWorldData } from './world.js'
+import { LapTimer } from './lap.js'
+import { formatTime } from './format.js'
+
+const BEST_KEY = 'abuja-rush-best-lap'
+
+export async function createGame(dataUrl) {
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches
+
+  const stage = document.querySelector('#stage')
+  const lapTimeEl = document.querySelector('#lap-time')
+  const bestTimeEl = document.querySelector('#best-time')
+  const lapCountEl = document.querySelector('#lap-count')
+  const speedEl = document.querySelector('#speed')
+  const modeLabelEl = document.querySelector('#mode-label')
+  const modeToggle = document.querySelector('#mode-toggle')
+  const pauseButton = document.querySelector('#pause-btn')
+  const pauseScreen = document.querySelector('#pause-screen')
+  const pauseTime = document.querySelector('#pause-time')
+  const resumeButton = document.querySelector('#resume-btn')
+  const restartButton = document.querySelector('#restart-btn')
+  const lapHint = document.querySelector('#lap-hint')
+  const lapHintText = document.querySelector('#lap-hint-text')
+  const startBest = document.querySelector('#start-best')
+  const toastEl = document.querySelector('#toast')
+
+  const renderer = new WebGLRenderer({
+    antialias: !coarsePointer,
+    powerPreference: 'high-performance',
+  })
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2),
+  )
+  renderer.setSize(window.innerWidth, window.innerHeight)
+  renderer.domElement.id = 'scene'
+  stage.appendChild(renderer.domElement)
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(
+    68,
+    window.innerWidth / window.innerHeight,
+    0.4,
+    2600,
+  )
+  camera.rotation.order = 'YXZ'
+
+  const data = await loadWorldData(dataUrl)
+  const world = createWorld(scene, data)
+  const spawn = world.spawn
+  const gate = world.gate
+
+  const car = new Car()
+  scene.add(car.group)
+  car.reset(spawn.x, spawn.z, spawn.heading)
+
+  let best = 0
+  try {
+    best = Number(localStorage.getItem(BEST_KEY)) || 0
+  } catch {
+    best = 0
+  }
+
+  const lap = new LapTimer({
+    x: gate.x,
+    z: gate.z,
+    armRadius: 60,
+    finishRadius: 28,
+    minLapSeconds: 3,
+    best,
+  })
+
+  bestTimeEl.textContent = best ? formatTime(best) : '--:--.---'
+
+  /* ---------- input ---------- */
+
+  const keys = new Set()
+  const touch = { gas: false, brake: false, left: false, right: false }
+
+  function inputs() {
+    const forward =
+      keys.has('ArrowUp') || keys.has('KeyW') || touch.gas ? 1 : 0
+    const backward =
+      keys.has('ArrowDown') || keys.has('KeyS') || touch.brake ? 1 : 0
+    const left = keys.has('ArrowLeft') || keys.has('KeyA') || touch.left ? 1 : 0
+    const right =
+      keys.has('ArrowRight') || keys.has('KeyD') || touch.right ? 1 : 0
+    return { throttle: forward - backward, steer: right - left }
+  }
+
+  function clearInput() {
+    keys.clear()
+    touch.gas = false
+    touch.brake = false
+    touch.left = false
+    touch.right = false
+    document
+      .querySelectorAll('.pad button.pressed')
+      .forEach((button) => button.classList.remove('pressed'))
+    drag = null
+  }
+
+  window.addEventListener('keydown', (event) => {
+    const code = event.code
+
+    if (code === 'KeyP' || code === 'Escape') {
+      event.preventDefault()
+      if (paused) resume()
+      else pause()
+      return
+    }
+    if (paused) return
+
+    if (
+      code.startsWith('Arrow') ||
+      code === 'Space' ||
+      code === 'KeyW' ||
+      code === 'KeyA' ||
+      code === 'KeyS' ||
+      code === 'KeyD'
+    ) {
+      event.preventDefault()
+    }
+    if (code === 'KeyC') {
+      setMode(mode === 'drive' ? 'fly' : 'drive')
+      return
+    }
+    keys.add(code)
+  })
+
+  window.addEventListener('keyup', (event) => keys.delete(event.code))
+  window.addEventListener('blur', () => keys.clear())
+
+  document.querySelectorAll('[data-act]').forEach((button) => {
+    const act = button.dataset.act
+    const press = (event) => {
+      event.preventDefault()
+      touch[act] = true
+      button.classList.add('pressed')
+      if (button.setPointerCapture) button.setPointerCapture(event.pointerId)
+    }
+    const release = () => {
+      touch[act] = false
+      button.classList.remove('pressed')
+    }
+    button.addEventListener('pointerdown', press)
+    button.addEventListener('pointerup', release)
+    button.addEventListener('pointercancel', release)
+    button.addEventListener('lostpointercapture', release)
+    button.addEventListener('contextmenu', (event) => event.preventDefault())
+  })
+
+  /* ---------- camera modes ---------- */
+
+  let mode = 'drive'
+  let flyYaw = 0
+  let flyPitch = -0.25
+  const flyPosition = new Vector3()
+
+  function snapDriveCamera() {
+    const fx = Math.sin(car.heading)
+    const fz = Math.cos(car.heading)
+    camera.position.set(car.x - fx * 11, 6.2, car.z - fz * 11)
+    camera.lookAt(car.x + fx * 6, 2.1, car.z + fz * 6)
+  }
+
+  function setMode(next) {
+    if (next === mode) return
+    mode = next
+    document.body.dataset.mode = mode
+
+    if (mode === 'fly') {
+      flyPosition.copy(camera.position)
+      const direction = new Vector3()
+      camera.getWorldDirection(direction)
+      flyYaw = Math.atan2(-direction.x, -direction.z)
+      flyPitch = Math.asin(MathUtils.clamp(direction.y, -1, 1))
+      modeToggle.textContent = 'DRIVE'
+      modeLabelEl.textContent = 'FLY'
+    } else {
+      modeToggle.textContent = 'FLY'
+      modeLabelEl.textContent = 'DRIVE'
+      snapDriveCamera()
+    }
+  }
+
+  modeToggle.addEventListener('click', () =>
+    setMode(mode === 'drive' ? 'fly' : 'drive'),
+  )
+
+  /* drag-to-look while flying */
+  let drag = null
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (paused || mode !== 'fly') return
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    if (renderer.domElement.setPointerCapture) {
+      renderer.domElement.setPointerCapture(event.pointerId)
+    }
+  })
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (!drag || drag.id !== event.pointerId) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    drag.x = event.clientX
+    drag.y = event.clientY
+    flyYaw -= dx * 0.0035
+    flyPitch = MathUtils.clamp(flyPitch - dy * 0.0035, -1.35, 1.35)
+  })
+  const endDrag = (event) => {
+    if (drag && drag.id === event.pointerId) drag = null
+  }
+  renderer.domElement.addEventListener('pointerup', endDrag)
+  renderer.domElement.addEventListener('pointercancel', endDrag)
+
+  /* ---------- pause / restart ---------- */
+
+  let paused = true
+  let toastTimer = 0
+
+  function showToast(text) {
+    toastEl.textContent = text
+    toastEl.classList.add('show')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600)
+  }
+
+  function pause() {
+    if (paused) return
+    paused = true
+    clearInput()
+    pauseTime.textContent = `LAP ${formatTime(lap.elapsed)}`
+    pauseScreen.hidden = false
+    document.body.classList.remove('running')
+  }
+
+  function resume() {
+    if (!paused) return
+    paused = false
+    pauseScreen.hidden = true
+    lap.start()
+    lastFrame = performance.now()
+    document.body.classList.add('running')
+  }
+
+  function start() {
+    pauseScreen.hidden = true
+    paused = false
+    lap.start()
+    lastFrame = performance.now()
+    document.body.classList.add('playing', 'running')
+  }
+
+  function restart() {
+    car.reset(spawn.x, spawn.z, spawn.heading)
+    lap.restart()
+    setMode('drive')
+    snapDriveCamera()
+    clearTimeout(toastTimer)
+    toastEl.classList.remove('show')
+    pauseScreen.hidden = true
+    paused = false
+    lastFrame = performance.now()
+    document.body.classList.add('playing', 'running')
+    speedEl.textContent = '0'
+    lapTimeEl.textContent = '00:00.000'
+    lapCountEl.textContent = '0'
+  }
+
+  pauseButton.addEventListener('click', pause)
+  resumeButton.addEventListener('click', resume)
+  restartButton.addEventListener('click', restart)
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !paused) pause()
+  })
+
+  /* ---------- lap ---------- */
+
+  function onLap(result) {
+    best = result.best
+    bestTimeEl.textContent = formatTime(best)
+    if (startBest) startBest.textContent = formatTime(best)
+    try {
+      localStorage.setItem(BEST_KEY, String(best))
+    } catch {
+      /* private mode: best lives for the session */
+    }
+    showToast(
+      result.isBest
+        ? `LAP ${result.count} · ${formatTime(result.time)} · NEW BEST!`
+        : `LAP ${result.count} · ${formatTime(result.time)}`,
+    )
+  }
+
+  /* ---------- loop ---------- */
+
+  const forwardVector = new Vector3()
+  const rightVector = new Vector3()
+  const desiredPosition = new Vector3()
+  const lookTarget = new Vector3()
+
+  function updateDriveCamera(dt) {
+    const fx = Math.sin(car.heading)
+    const fz = Math.cos(car.heading)
+    const distance = 10.5 + Math.min(car.kmh, 110) * 0.03
+    desiredPosition.set(
+      car.x - fx * distance,
+      5.4 + Math.min(car.kmh, 110) * 0.012,
+      car.z - fz * distance,
+    )
+    camera.position.lerp(desiredPosition, 1 - Math.exp(-dt * 6))
+    lookTarget.set(car.x + fx * 6.5, 1.9, car.z + fz * 6.5)
+    camera.lookAt(lookTarget)
+  }
+
+  function updateFlyCamera(dt, input) {
+    const speed = 28
+    forwardVector.set(
+      -Math.sin(flyYaw) * Math.cos(flyPitch),
+      Math.sin(flyPitch),
+      -Math.cos(flyYaw) * Math.cos(flyPitch),
+    )
+    rightVector.set(Math.cos(flyYaw), 0, -Math.sin(flyYaw))
+
+    flyPosition.addScaledVector(forwardVector, input.throttle * speed * dt)
+    flyPosition.addScaledVector(rightVector, input.steer * speed * dt)
+
+    if (keys.has('Space')) flyPosition.y += speed * dt
+    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) {
+      flyPosition.y -= speed * dt
+    }
+    flyPosition.y = MathUtils.clamp(flyPosition.y, 1.5, 400)
+
+    camera.position.copy(flyPosition)
+    camera.rotation.set(flyPitch, flyYaw, 0, 'YXZ')
+  }
+
+  let lastHudUpdate = 0
+  let lastFrame = performance.now()
+
+  function updateHud(now) {
+    if (now - lastHudUpdate < 70) return
+    lastHudUpdate = now
+
+    speedEl.textContent = String(Math.round(car.kmh))
+    lapTimeEl.textContent = formatTime(lap.elapsed)
+    lapCountEl.textContent = String(lap.count)
+    bestTimeEl.textContent = best ? formatTime(best) : '--:--.---'
+
+    const showHint = lap.armed && mode === 'drive' && !paused
+    lapHint.classList.toggle('show', showHint)
+    if (showHint) {
+      lapHintText.textContent = `RETURN TO GATE · ${Math.round(lap.distance)} M`
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000)
+    lastFrame = now
+
+    if (!paused) {
+      const input = inputs()
+      if (mode === 'drive') {
+        car.update(dt, input, world.collider)
+        updateDriveCamera(dt)
+        const result = lap.update(dt, car.x, car.z)
+        if (result) onLap(result)
+      } else {
+        car.update(dt, { throttle: 0, steer: 0 }, world.collider)
+        updateFlyCamera(dt, input)
+      }
+    }
+
+    if (world.marker) {
+      world.marker.rotation.y += dt * 1.4
+      world.marker.position.y = 22 + Math.sin(now / 650) * 1.1
+    }
+
+    updateHud(now)
+    renderer.render(scene, camera)
+    requestAnimationFrame(frame)
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2),
+    )
+    renderer.setSize(window.innerWidth, window.innerHeight)
+  })
+
+  snapDriveCamera()
+  document.body.dataset.mode = 'drive'
+  requestAnimationFrame(frame)
+
+  return {
+    start,
+    pause,
+    resume,
+    restart,
+    isPaused: () => paused,
+  }
+}

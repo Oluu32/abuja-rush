@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0f9b55" />
     <title>Abuja Rush · Wuse 2</title>
@@ -18,7 +18,7 @@
         <div class="panel brand">
           <h1>ABUJA<br /><span>RUSH</span></h1>
           <p class="tag">WUSE 2 · CENTRAL AREA</p>
-          <p class="keys">↑↓←→ DRIVE · C FLY · R RESET</p>
+          <p class="keys">↑↓←→ DRIVE · C FLY · P PAUSE</p>
         </div>
 
         <div class="panel timer">
@@ -35,8 +35,8 @@
             <strong id="lap-count">0</strong>
           </div>
           <div class="timer-actions">
-            <button id="mode-toggle" type="button">FLY CAM</button>
-            <button id="reset-btn" type="button">RESET</button>
+            <button id="pause-btn" type="button">PAUSE</button>
+            <button id="mode-toggle" type="button">FLY</button>
           </div>
         </div>
 
@@ -44,6 +44,11 @@
           <strong id="speed">0</strong>
           <span>KM/H</span>
           <em id="mode-label">DRIVE</em>
+        </div>
+
+        <div id="lap-hint" role="status">
+          <span class="hint-dot"></span>
+          <span id="lap-hint-text">RETURN TO GATE</span>
         </div>
 
         <div id="touch-controls">
@@ -66,12 +71,43 @@
         <p class="credit">MAP © OPENSTREETMAP CONTRIBUTORS · ODbL</p>
       </div>
 
-      <div id="loading">
-        <div class="loading-card">
-          <p class="pill">NOW LOADING</p>
-          <h2>BUILDING<br />ABUJA…</h2>
-          <div class="loader-bar"><i></i></div>
-          <p id="loading-note">PULLING WUSE 2 FROM THE MAP</p>
+      <div id="pause-screen" class="overlay" hidden>
+        <div class="modal-card pause-card">
+          <p class="pill">TIME OUT</p>
+          <h2>PAUSED</h2>
+          <p class="pause-time" id="pause-time">LAP 00:00.000</p>
+          <div class="pause-actions">
+            <button id="resume-btn" class="primary" type="button">RESUME</button>
+            <button id="restart-btn" type="button">RESTART</button>
+          </div>
+          <p class="pause-hint">P / ESC TO RESUME</p>
+        </div>
+      </div>
+
+      <div id="start-screen">
+        <div class="start-poster">
+          <p class="pill">WUSE 2 · ABUJA</p>
+          <h1 class="poster-title">ABUJA<br /><span>RUSH</span></h1>
+          <p class="poster-sub">CEL-SHADED LAPS THROUGH THE CITY</p>
+
+          <button id="start-btn" class="start-btn" type="button">
+            TAP TO START
+          </button>
+          <p id="start-status" class="start-status" aria-live="polite">
+            READY WHEN YOU ARE
+          </p>
+
+          <ul class="controls-list">
+            <li><b>DRIVE</b><span>ARROWS / WASD · TOUCH PADS</span></li>
+            <li><b>CAMERA</b><span>C FLY · DRAG TO LOOK</span></li>
+            <li><b>LAP</b><span>LEAVE THE GATE · COME BACK</span></li>
+            <li><b>PAUSE</b><span>P / ESC</span></li>
+          </ul>
+
+          <p class="start-best">BEST LAP <strong id="start-best">--:--.---</strong></p>
+          <p class="start-credit">
+            MAP © OPENSTREETMAP CONTRIBUTORS · ODbL
+          </p>
         </div>
       </div>
     </div>

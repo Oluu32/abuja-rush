@@ -1,4 +1,29 @@
-import * as THREE from 'three'
+import {
+  BackSide,
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  DataTexture,
+  DirectionalLight,
+  DoubleSide,
+  Float32BufferAttribute,
+  Fog,
+  Group,
+  HemisphereLight,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  Object3D,
+  OctahedronGeometry,
+  PlaneGeometry,
+  RedFormat,
+  SRGBColorSpace,
+  StaticDrawUsage,
+} from 'three'
 
 const ROAD_COLORS = {
   motorway: 0x454b58,
@@ -38,9 +63,9 @@ const SKY_COLOR = '#d5ecfa'
 
 function toonGradient() {
   const data = new Uint8Array([70, 130, 190, 255])
-  const texture = new THREE.DataTexture(data, 4, 1, THREE.RedFormat)
-  texture.minFilter = THREE.NearestFilter
-  texture.magFilter = THREE.NearestFilter
+  const texture = new DataTexture(data, 4, 1, RedFormat)
+  texture.minFilter = NearestFilter
+  texture.magFilter = NearestFilter
   texture.generateMipmaps = false
   texture.needsUpdate = true
   return texture
@@ -49,7 +74,7 @@ function toonGradient() {
 const sharedGradient = toonGradient()
 
 export function toonMaterial(color, extra = {}) {
-  return new THREE.MeshToonMaterial({
+  return new MeshToonMaterial({
     color,
     gradientMap: sharedGradient,
     ...extra,
@@ -63,9 +88,9 @@ export async function loadWorldData(url) {
 }
 
 function inkOutline(geometry, scale = 1.06, y = 0) {
-  const mesh = new THREE.Mesh(
+  const mesh = new Mesh(
     geometry,
-    new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.BackSide }),
+    new MeshBasicMaterial({ color: 0x0b0d10, side: BackSide }),
   )
   mesh.scale.setScalar(scale)
   mesh.position.y = y
@@ -105,7 +130,7 @@ function pushRoadRibbon(positions, colors, points, width, y, hex) {
     offset.push([nx * scale, nz * scale])
   }
 
-  const color = new THREE.Color(hex)
+  const color = new Color(hex)
 
   for (let i = 0; i < count - 1; i++) {
     const [x0, z0] = points[i]
@@ -135,7 +160,7 @@ function pushDash(positions, colors, ax, az, bx, bz, width, y, hex) {
   if (len < 0.001) return
   const nx = (-dz / len) * (width / 2)
   const nz = (dx / len) * (width / 2)
-  const color = new THREE.Color(hex)
+  const color = new Color(hex)
   const l0x = ax + nx
   const l0z = az + nz
   const r0x = ax - nx
@@ -195,34 +220,34 @@ function buildRoads(roads) {
     }
   }
 
-  const geometry = new THREE.BufferGeometry()
+  const geometry = new BufferGeometry()
   geometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute(positions, 3),
+    new Float32BufferAttribute(positions, 3),
   )
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
   geometry.computeBoundingSphere()
 
-  const mesh = new THREE.Mesh(
+  const mesh = new Mesh(
     geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true }),
+    new MeshBasicMaterial({ vertexColors: true }),
   )
   mesh.renderOrder = 1
 
-  const dashGeometry = new THREE.BufferGeometry()
+  const dashGeometry = new BufferGeometry()
   dashGeometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute(dashPositions, 3),
+    new Float32BufferAttribute(dashPositions, 3),
   )
   dashGeometry.setAttribute(
     'color',
-    new THREE.Float32BufferAttribute(dashColors, 3),
+    new Float32BufferAttribute(dashColors, 3),
   )
   dashGeometry.computeBoundingSphere()
 
-  const dashes = new THREE.Mesh(
+  const dashes = new Mesh(
     dashGeometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true }),
+    new MeshBasicMaterial({ vertexColors: true }),
   )
   dashes.renderOrder = 2
 
@@ -230,28 +255,28 @@ function buildRoads(roads) {
 }
 
 function buildBuildings(buildings) {
-  const geometry = new THREE.BoxGeometry(1, 1, 1)
+  const geometry = new BoxGeometry(1, 1, 1)
   geometry.translate(0, 0.5, 0)
 
   const material = toonMaterial(0xffffff)
-  const mesh = new THREE.InstancedMesh(geometry, material, buildings.length)
-  mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+  const mesh = new InstancedMesh(geometry, material, buildings.length)
+  mesh.instanceMatrix.setUsage(StaticDrawUsage)
 
-  const outlineGeometry = new THREE.BoxGeometry(1, 1, 1)
+  const outlineGeometry = new BoxGeometry(1, 1, 1)
   outlineGeometry.translate(0, 0.5, 0)
-  const outlineMaterial = new THREE.MeshBasicMaterial({
+  const outlineMaterial = new MeshBasicMaterial({
     color: 0x0b0d10,
-    side: THREE.BackSide,
+    side: BackSide,
   })
-  const outlines = new THREE.InstancedMesh(
+  const outlines = new InstancedMesh(
     outlineGeometry,
     outlineMaterial,
     buildings.length,
   )
-  outlines.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+  outlines.instanceMatrix.setUsage(StaticDrawUsage)
 
-  const dummy = new THREE.Object3D()
-  const color = new THREE.Color()
+  const dummy = new Object3D()
+  const color = new Color()
 
   buildings.forEach((building, index) => {
     dummy.position.set(building.x, 0, building.z)
@@ -379,8 +404,16 @@ function pickSpawn(roads) {
       const x = (ax + bx) / 2
       const z = (az + bz) / 2
       const distance = Math.hypot(x, z)
-      if (!best || distance < best.distance) {
+      // Favour a wide, named road near the middle over the nearest alley:
+      // it gives the chase camera room and a recognisable start.
+      const score =
+        distance -
+        (PRIORITY[road.k] ?? 0) * 45 -
+        (road.name ? 20 : 0) -
+        road.w * 1.5
+      if (!best || score < best.score) {
         best = {
+          score,
           distance,
           x,
           z,
@@ -393,43 +426,51 @@ function pickSpawn(roads) {
   }
 
   return (
-    best ?? { x: 0, z: 0, heading: 0, name: '', width: 12, distance: 0 }
+    best ?? {
+      x: 0,
+      z: 0,
+      heading: 0,
+      name: '',
+      width: 12,
+      distance: 0,
+      score: 0,
+    }
   )
 }
 
 function createStartGate(spawn) {
-  const group = new THREE.Group()
+  const group = new Group()
   const green = toonMaterial(0x119c55)
   const white = toonMaterial(0xf6f4e8)
-  const ink = new THREE.MeshBasicMaterial({ color: 0x0b0d10 })
+  const ink = new MeshBasicMaterial({ color: 0x0b0d10 })
   const half = spawn.width / 2 + 1.6
 
   for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 7, 0.7), green)
+    const post = new Mesh(new BoxGeometry(0.7, 7, 0.7), green)
     post.position.set(side * half, 3.5, 0)
     group.add(post)
-    const outline = inkOutline(new THREE.BoxGeometry(0.7, 7, 0.7), 1.12)
+    const outline = inkOutline(new BoxGeometry(0.7, 7, 0.7), 1.12)
     outline.position.set(side * half, 3.5, 0)
     group.add(outline)
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), white)
+    const cap = new Mesh(new BoxGeometry(1.1, 0.8, 1.1), white)
     cap.position.set(side * half, 7.2, 0)
     group.add(cap)
   }
 
-  const bar = new THREE.Mesh(
-    new THREE.BoxGeometry(half * 2 + 0.8, 1.7, 0.5),
+  const bar = new Mesh(
+    new BoxGeometry(half * 2 + 0.8, 1.7, 0.5),
     white,
   )
   bar.position.y = 6.6
   group.add(bar)
   const barOutline = inkOutline(
-    new THREE.BoxGeometry(half * 2 + 0.8, 1.7, 0.5),
+    new BoxGeometry(half * 2 + 0.8, 1.7, 0.5),
     1.04,
   )
   barOutline.position.y = 6.6
   group.add(barOutline)
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(half * 2 + 0.8, 0.5, 0.56),
+  const stripe = new Mesh(
+    new BoxGeometry(half * 2 + 0.8, 0.5, 0.56),
     green,
   )
   stripe.position.y = 6.6
@@ -446,12 +487,12 @@ function createStartGate(spawn) {
       ctx.fillRect(x * 8, y * 8, 8, 8)
     }
   }
-  const checker = new THREE.CanvasTexture(canvas)
-  checker.magFilter = THREE.NearestFilter
-  checker.colorSpace = THREE.SRGBColorSpace
-  const line = new THREE.Mesh(
-    new THREE.PlaneGeometry(spawn.width, 3.2),
-    new THREE.MeshBasicMaterial({ map: checker }),
+  const checker = new CanvasTexture(canvas)
+  checker.magFilter = NearestFilter
+  checker.colorSpace = SRGBColorSpace
+  const line = new Mesh(
+    new PlaneGeometry(spawn.width, 3.2),
+    new MeshBasicMaterial({ map: checker }),
   )
   line.rotation.x = -Math.PI / 2
   line.position.set(-half, 0.22, -2)
@@ -465,15 +506,48 @@ function createStartGate(spawn) {
   return group
 }
 
+function createBeacon(spawn) {
+  const group = new Group()
+
+  // A tall lime column makes the finish gate findable from across Wuse 2.
+  const beam = new Mesh(
+    new CylinderGeometry(1.4, 1.4, 150, 6, 1, true),
+    new MeshBasicMaterial({
+      color: 0x53e78f,
+      transparent: true,
+      opacity: 0.15,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  beam.position.set(spawn.x, 75, spawn.z)
+  group.add(beam)
+
+  const marker = new Mesh(
+    new OctahedronGeometry(2.4),
+    new MeshBasicMaterial({ color: 0x2be07f }),
+  )
+  marker.position.set(spawn.x, 22, spawn.z)
+  const outline = new Mesh(
+    new OctahedronGeometry(2.4),
+    new MeshBasicMaterial({ color: 0x0b0d10, side: BackSide }),
+  )
+  outline.scale.setScalar(1.22)
+  marker.add(outline)
+  group.add(marker)
+
+  return { group, marker }
+}
+
 export function createWorld(scene, data) {
-  scene.background = new THREE.Color(SKY_COLOR)
-  scene.fog = new THREE.Fog(SKY_COLOR, 420, 1750)
+  scene.background = new Color(SKY_COLOR)
+  scene.fog = new Fog(SKY_COLOR, 420, 1750)
 
-  const group = new THREE.Group()
+  const group = new Group()
 
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(5200, 5200),
-    new THREE.MeshBasicMaterial({ color: GROUND_COLOR }),
+  const ground = new Mesh(
+    new PlaneGeometry(5200, 5200),
+    new MeshBasicMaterial({ color: GROUND_COLOR }),
   )
   ground.rotation.x = -Math.PI / 2
   group.add(ground)
@@ -482,17 +556,28 @@ export function createWorld(scene, data) {
   group.add(...buildBuildings(data.buildings))
 
   const spawn = pickSpawn(data.roads)
-  group.add(createStartGate(spawn))
+  // Put the arch ahead of the car so it frames the road instead of sitting
+  // on top of the chase camera at the first frame.
+  const gate = {
+    ...spawn,
+    x: spawn.x + Math.sin(spawn.heading) * 14,
+    z: spawn.z + Math.cos(spawn.heading) * 14,
+  }
+  group.add(createStartGate(gate))
+  const beacon = createBeacon(gate)
+  group.add(beacon.group)
 
   scene.add(group)
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x99a98a, 1.9))
-  const sun = new THREE.DirectionalLight(0xfff4da, 1.7)
+  scene.add(new HemisphereLight(0xffffff, 0x99a98a, 1.9))
+  const sun = new DirectionalLight(0xfff4da, 1.7)
   sun.position.set(-240, 420, 160)
   scene.add(sun)
 
   return {
     spawn,
+    gate,
+    marker: beacon.marker,
     collider: createCollider(data.buildings),
     stats: { roads: data.roads.length, buildings: data.buildings.length },
   }

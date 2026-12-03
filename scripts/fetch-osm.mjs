@@ -71,7 +71,8 @@ const ENDPOINTS = [
   'https://overpass.osm.ch/api/interpreter',
 ]
 
-const round1 = (n) => Math.round(n * 10) / 10
+// Whole metres keep the payload small; sub-metre detail is invisible here.
+const roundMeters = (n) => Math.round(n)
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -193,8 +194,8 @@ function normalize(roadElements, buildingElements) {
 
   // Local metres: +x east, +z south (three.js ground plane).
   const project = ([lon, lat]) => [
-    round1((lon - centerLon) * metersPerLon),
-    round1(-(lat - centerLat) * metersPerLat),
+    roundMeters((lon - centerLon) * metersPerLon),
+    roundMeters(-(lat - centerLat) * metersPerLat),
   ]
 
   const geomPoints = (el) =>
@@ -251,11 +252,11 @@ function normalize(roadElements, buildingElements) {
     const cx = (minX + maxX) / 2
     const cz = (minZ + maxZ) / 2
     buildings.push({
-      x: round1(cx),
-      z: round1(cz),
-      w: round1(width),
-      d: round1(depth),
-      h: round1(buildingHeight(tags, cx, cz, area)),
+      x: roundMeters(cx),
+      z: roundMeters(cz),
+      w: roundMeters(width),
+      d: roundMeters(depth),
+      h: roundMeters(buildingHeight(tags, cx, cz, area)),
     })
   }
 

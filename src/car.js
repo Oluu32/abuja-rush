@@ -1,4 +1,10 @@
-import * as THREE from 'three'
+import {
+  BackSide,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+} from 'three'
 import { toonMaterial } from './world.js'
 
 const INK = 0x0b0d10
@@ -11,18 +17,18 @@ const COAST = 6
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 
 function inkBox(width, height, depth, y, z = 0) {
-  const geometry = new THREE.BoxGeometry(width, height, depth)
+  const geometry = new BoxGeometry(width, height, depth)
   geometry.translate(0, y, z)
-  return new THREE.Mesh(
+  return new Mesh(
     geometry,
-    new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
+    new MeshBasicMaterial({ color: INK, side: BackSide }),
   )
 }
 
 export class Car {
   constructor() {
-    this.group = new THREE.Group()
-    this.tilt = new THREE.Group()
+    this.group = new Group()
+    this.tilt = new Group()
     this.group.add(this.tilt)
 
     this.speed = 0
@@ -31,16 +37,16 @@ export class Car {
     this.z = 0
     this.wheels = []
 
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(2.0, 0.62, 4.2),
+    const body = new Mesh(
+      new BoxGeometry(2.0, 0.62, 4.2),
       toonMaterial(0x1aa35c),
     )
     body.position.y = 0.78
     this.tilt.add(body)
     this.tilt.add(inkBox(2.16, 0.78, 4.36, 0.78))
 
-    const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(1.64, 0.58, 1.9),
+    const cabin = new Mesh(
+      new BoxGeometry(1.64, 0.58, 1.9),
       toonMaterial(0xf7f3e2),
     )
     cabin.position.set(0, 1.32, -0.12)
@@ -48,43 +54,43 @@ export class Car {
     this.tilt.add(inkBox(1.8, 0.72, 2.06, 1.32, -0.12))
 
     // A dark windscreen band reads as glass at arcade speed.
-    const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.4, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0x22322c }),
+    const glass = new Mesh(
+      new BoxGeometry(1.5, 0.4, 0.06),
+      new MeshBasicMaterial({ color: 0x22322c }),
     )
     glass.position.set(0, 1.36, 0.84)
     this.tilt.add(glass)
 
-    const headlightMaterial = new THREE.MeshBasicMaterial({ color: 0xfff2ad })
-    const tailMaterial = new THREE.MeshBasicMaterial({ color: 0xd8382f })
+    const headlightMaterial = new MeshBasicMaterial({ color: 0xfff2ad })
+    const tailMaterial = new MeshBasicMaterial({ color: 0xd8382f })
     for (const side of [-1, 1]) {
-      const headlight = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.18, 0.1),
+      const headlight = new Mesh(
+        new BoxGeometry(0.42, 0.18, 0.1),
         headlightMaterial,
       )
       headlight.position.set(side * 0.58, 0.86, 2.12)
       this.tilt.add(headlight)
 
-      const tail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.18, 0.1),
+      const tail = new Mesh(
+        new BoxGeometry(0.42, 0.18, 0.1),
         tailMaterial,
       )
       tail.position.set(side * 0.58, 0.86, -2.12)
       this.tilt.add(tail)
     }
 
-    const hoodStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.05, 1.2),
-      new THREE.MeshBasicMaterial({ color: 0xf7f3e2 }),
+    const hoodStripe = new Mesh(
+      new BoxGeometry(0.46, 0.05, 1.2),
+      new MeshBasicMaterial({ color: 0xf7f3e2 }),
     )
     hoodStripe.position.set(0, 1.1, 1.42)
     this.tilt.add(hoodStripe)
 
-    const wheelGeometry = new THREE.BoxGeometry(0.42, 0.72, 0.74)
-    const wheelMaterial = new THREE.MeshBasicMaterial({ color: 0x14171a })
+    const wheelGeometry = new BoxGeometry(0.42, 0.72, 0.74)
+    const wheelMaterial = new MeshBasicMaterial({ color: 0x14171a })
     for (const side of [-1, 1]) {
       for (const axle of [-1.38, 1.38]) {
-        const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial)
+        const wheel = new Mesh(wheelGeometry, wheelMaterial)
         wheel.position.set(side * 0.99, 0.38, axle)
         this.tilt.add(wheel)
         this.wheels.push(wheel)
