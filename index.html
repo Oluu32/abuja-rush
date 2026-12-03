@@ -46,6 +46,19 @@
           <em id="mode-label">DRIVE</em>
         </div>
 
+        <div
+          id="boost-bar"
+          class="panel boost"
+          role="progressbar"
+          aria-label="Boost"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+        >
+          <span class="boost-label">BOOST</span>
+          <div class="boost-track"><i id="boost-fill"></i></div>
+        </div>
+
         <div id="lap-hint" role="status">
           <span class="hint-dot"></span>
           <span id="lap-hint-text">RETURN TO GATE</span>
@@ -62,6 +75,7 @@
           </div>
           <div class="pad pedal-pad" aria-label="Pedals">
             <button type="button" data-act="brake" class="brake">BRK</button>
+            <button type="button" data-act="boost" class="nos">NOS</button>
             <button type="button" data-act="gas" class="gas">GAS</button>
           </div>
         </div>
@@ -90,15 +104,71 @@
           <h1 class="poster-title">ABUJA<br /><span>RUSH</span></h1>
           <p class="poster-sub">CEL-SHADED LAPS THROUGH THE CITY</p>
 
-          <button id="start-btn" class="start-btn" type="button">
-            TAP TO START
-          </button>
+          <nav class="menu-nav" aria-label="Main menu">
+            <button id="race-btn" class="menu-btn primary" type="button">
+              RACE
+            </button>
+            <button
+              id="garage-btn"
+              class="menu-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="garage-panel"
+            >
+              GARAGE
+            </button>
+            <button id="blitz-btn" class="menu-btn blitz" type="button">
+              SUNDAY BLITZ
+            </button>
+            <button
+              id="leaderboard-btn"
+              class="menu-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="leaderboard-panel"
+            >
+              LEADERBOARD
+            </button>
+          </nav>
+
+          <p class="menu-note">
+            TRACK <span id="menu-mode">DAY · WUSE 2</span> · PAINT
+            <span id="menu-paint">CYAN NEON</span>
+          </p>
+
           <p id="start-status" class="start-status" aria-live="polite">
             READY WHEN YOU ARE
           </p>
 
+          <section id="garage-panel" class="menu-panel" hidden aria-label="Garage">
+            <h2>GARAGE</h2>
+            <p class="panel-label">PAINT</p>
+            <div id="paint-swatches" class="paint-row"></div>
+            <p class="panel-label">TRACK</p>
+            <div class="mode-row">
+              <button type="button" class="mode-btn" data-mode="day" aria-pressed="true">
+                DAY · WUSE 2
+              </button>
+              <button type="button" class="mode-btn" data-mode="night" aria-pressed="false">
+                NIGHT · MAITAMA
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="leaderboard-panel"
+            class="menu-panel"
+            hidden
+            aria-label="Leaderboard"
+          >
+            <h2>LEADERBOARD</h2>
+            <ol id="leaderboard-list" class="leaderboard-list"></ol>
+            <p class="panel-hint">TOP 10 LAPS ON THIS DEVICE</p>
+          </section>
+
           <ul class="controls-list">
             <li><b>DRIVE</b><span>ARROWS / WASD · TOUCH PADS</span></li>
+            <li><b>BOOST</b><span>SHIFT / SPACE · NOS PAD</span></li>
             <li><b>CAMERA</b><span>C FLY · DRAG TO LOOK</span></li>
             <li><b>LAP</b><span>LEAVE THE GATE · COME BACK</span></li>
             <li><b>PAUSE</b><span>P / ESC</span></li>

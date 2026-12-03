@@ -5,13 +5,14 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { Car, PAINTS } from './car.js'
+import { Car } from './car.js'
 import { createWorld, loadWorldData } from './world.js'
 import { createComicPipeline } from './comic.js'
 import { LapTimer } from './lap.js'
-import { formatTime } from './format.js'
+import { formatLap } from './format.js'
 
 const BEST_KEY = 'abuja-rush-best-lap'
+const BOARD_KEY = 'abuja-rush-board'
 
 export async function createGame(
   dataUrl,
@@ -63,6 +64,7 @@ export async function createGame(
   const data = await loadWorldData(dataUrl)
   const world = createWorld(scene, data)
   world.setMode(mode)
+  document.body.dataset.race = mode
   const spawn = world.spawn
   const gate = world.gate
 
@@ -86,7 +88,7 @@ export async function createGame(
     best,
   })
 
-  bestTimeEl.textContent = best ? formatTime(best) : '--:--.---'
+  bestTimeEl.textContent = best ? formatLap(best) : '--:--.---'
 
   /* ---------- input ---------- */
 
@@ -258,7 +260,7 @@ export async function createGame(
     if (paused) return
     paused = true
     clearInput()
-    pauseTime.textContent = `LAP ${formatTime(lap.elapsed)}`
+    pauseTime.textContent = `LAP ${formatLap(lap.elapsed)}`
     pauseScreen.hidden = false
     document.body.classList.remove('running')
   }
@@ -306,12 +308,31 @@ export async function createGame(
 
   /* ---------- lap ---------- */
 
+  function recordBoard(result) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BOARD_KEY) ?? '[]')
+      const board = Array.isArray(raw)
+        ? raw.filter((entry) => Number.isFinite(entry?.time))
+        : []
+      board.push({
+        time: result.time,
+        mode: world.getMode(),
+        paint: car.paint.id,
+      })
+      board.sort((a, b) => a.time - b.time)
+      localStorage.setItem(BOARD_KEY, JSON.stringify(board.slice(0, 10)))
+    } catch {
+      /* private mode: the board lives for the session */
+    }
+  }
+
   function onLap(result) {
+    recordBoard(result)
     car.addBoost(0.4)
     flash = 0.55
     best = result.best
-    bestTimeEl.textContent = formatTime(best)
-    if (startBest) startBest.textContent = formatTime(best)
+    bestTimeEl.textContent = formatLap(best)
+    if (startBest) startBest.textContent = formatLap(best)
     try {
       localStorage.setItem(BEST_KEY, String(best))
     } catch {
@@ -319,8 +340,8 @@ export async function createGame(
     }
     showToast(
       result.isBest
-        ? `LAP ${result.count} · ${formatTime(result.time)} · NEW BEST!`
-        : `LAP ${result.count} · ${formatTime(result.time)}`,
+        ? `LAP ${result.count} · ${formatLap(result.time)} · NEW BEST!`
+        : `LAP ${result.count} · ${formatLap(result.time)}`,
     )
   }
 
@@ -388,9 +409,9 @@ export async function createGame(
     lastHudUpdate = now
 
     speedEl.textContent = String(Math.round(car.kmh))
-    lapTimeEl.textContent = formatTime(lap.elapsed)
+    lapTimeEl.textContent = formatLap(lap.elapsed)
     lapCountEl.textContent = String(lap.count)
-    bestTimeEl.textContent = best ? formatTime(best) : '--:--.---'
+    bestTimeEl.textContent = best ? formatLap(best) : '--:--.---'
 
     const showHint = lap.armed && cameraMode === 'drive' && !paused
     lapHint.classList.toggle('show', showHint)

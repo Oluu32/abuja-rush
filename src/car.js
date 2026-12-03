@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { toonMaterial } from './world.js'
+import { PAINTS } from './paints.js'
 
 const INK = 0x0b0d10
 const MAX_FORWARD = 31
@@ -21,12 +22,7 @@ const COAST = 6
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 
-export const PAINTS = [
-  { id: 'cyan', name: 'CYAN NEON', body: 0x1fd6e8, accent: 0x9df6ff },
-  { id: 'green', name: 'NAIJA GREEN', body: 0x17a45b, accent: 0xc9f06d },
-  { id: 'gold', name: 'ASO GOLD', body: 0xe8b53c, accent: 0xfff0c0 },
-  { id: 'magenta', name: 'WUSE PINK', body: 0xe0559b, accent: 0xffd0e6 },
-]
+export { PAINTS }
 
 function inkBox(width, height, depth, y, z = 0) {
   const geometry = new BoxGeometry(width, height, depth)

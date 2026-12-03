@@ -14,12 +14,16 @@ npm test       # lap state machine tests, including a simulated lap
 
 ## Play
 
-Tap **TAP TO START**. The car sits just behind the start arch on Sani Abacha Way;
-the lap clock runs from GO. Drive at least 60 m from the gate, then return inside
-28 m to bank a lap. The lime beacon and the **RETURN TO GATE** chip (with metres)
-mark the finish.
+Pick **RACE** for the golden-hour Wuse 2 lap, **SUNDAY BLITZ** for the same loop
+under the night lights, or open **GARAGE** to choose a paint and the day/night
+track before racing. **LEADERBOARD** keeps the ten fastest laps from this device.
+The car sits just behind the start arch on Sani Abacha Way; the lap clock runs
+from GO. Drive at least 60 m from the gate, then return inside 28 m to bank a lap.
+The lime beacon and the **RETURN TO GATE** chip (with metres) mark the finish.
 
 - **Drive:** arrow keys / WASD, or the on-screen touch pads.
+- **Boost:** hold `Shift` or `Space`, or the **NOS** pad. The meter drains while
+  boosting and refills when you let go; every completed lap adds a chunk.
 - **Free-fly camera:** `C` or the FLY button. Drag to look; arrows/WASD move,
   `Space` / `Shift` rise and descend. The lap clock holds while flying.
 - **Pause / restart:** `P` or `Esc`, the PAUSE button, or the pause menu. Restart
